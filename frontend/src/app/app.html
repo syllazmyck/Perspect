@@ -1,0 +1,301 @@
+<main class="shell">
+  <section class="panel hero-panel">
+    <div class="hero-head">
+      <div>
+        <p class="eyebrow">Perspect</p>
+        <h1>Monitor de captura primaria</h1>
+      </div>
+
+      @if (status(); as currentStatus) {
+        <div class="hero-badges">
+          <span class="badge">{{ currentStatus.storage_backend }}</span>
+          <span class="badge">{{ currentStatus.capture_mode }}</span>
+          <span class="badge">refresh {{ currentRefreshLabel() }}</span>
+          @if (refreshing()) {
+            <span class="badge badge--live">sincronizando</span>
+          }
+        </div>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="lede">Carregando o estado da coleta...</p>
+    } @else if (error()) {
+      <p class="warning-text">{{ error() }}</p>
+    } @else if (status(); as currentStatus) {
+      <div class="summary-grid">
+        <article class="summary-card">
+          <span class="summary-label">Ativo em foco</span>
+          <strong>{{ currentStatus.tracked_symbols.join(', ') || 'Sem simbolo ativo' }}</strong>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Ultimo tick</span>
+          <strong>{{ formatDate(currentStatus.last_tick_at) }}</strong>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Buffer em memoria</span>
+          <strong>{{ currentStatus.total_ticks }}</strong>
+        </article>
+
+        <article class="summary-card">
+          <span class="summary-label">Last</span>
+          <strong>{{ lastAvailabilityLabel() }}</strong>
+        </article>
+      </div>
+    }
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <p class="panel-label">Tabelas</p>
+      <h2>Cobertura da captura</h2>
+    </div>
+
+    <div class="capture-grid">
+      @for (card of captureCards(); track card.title) {
+        <article class="capture-card">
+          <span class="capture-title">{{ card.title }}</span>
+          <strong class="capture-value">{{ card.value }}</strong>
+          <p>{{ card.detail }}</p>
+        </article>
+      }
+    </div>
+
+    @if (coverage(); as currentCoverage) {
+      <div class="notes-list">
+        @for (note of currentCoverage.notes; track note) {
+          <p>{{ note }}</p>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="panel">
+    <div class="panel-header panel-header--row">
+      <div>
+        <p class="panel-label">Momento atual</p>
+        <h2>Matriz temporal de eventos</h2>
+      </div>
+
+      @if (eventMatrix(); as matrix) {
+        <div class="hero-badges">
+          <span class="badge">{{ matrix.symbol || 'Sem simbolo' }}</span>
+          <span class="badge">{{ matrixRows().length }} eventos</span>
+          <span class="badge">referencia {{ formatDate(matrix.reference_tick_at) }}</span>
+        </div>
+      }
+    </div>
+
+    <p class="hint-text">
+      Todos os eventos disponiveis ficam nesta unica tabela, ordenados por relevancia. As colunas
+      mostram quantas vezes cada evento gerou tick nas ultimas janelas do simbolo em foco.
+    </p>
+
+    <div class="filters filters--compact">
+      <label class="field">
+        <span>Simbolo</span>
+        <input
+          [ngModel]="filters().symbol"
+          (ngModelChange)="updateFilter('symbol', $event)"
+          placeholder="WINJ26"
+        />
+      </label>
+
+      <label class="field">
+        <span>Origem</span>
+        <select [ngModel]="filters().source" (ngModelChange)="updateFilter('source', $event)">
+          <option value="">Todas</option>
+          <option value="metatrader">MetaTrader</option>
+          <option value="manual">Manual</option>
+          <option value="replay">Replay</option>
+        </select>
+      </label>
+
+      <button class="apply-button" type="button" (click)="applyFilters()">Aplicar filtros</button>
+    </div>
+
+    @if (matrixRows().length === 0) {
+      <p class="empty-state">Ainda nao ha eventos disponiveis para montar a matriz temporal.</p>
+    } @else {
+      <div class="matrix-table">
+        <div class="matrix-table__head">
+          <span>Evento</span>
+          <span>30s</span>
+          <span>1m</span>
+          <span>3m</span>
+          <span>5m</span>
+          <span>10m</span>
+          <span>15m</span>
+          <span>30m</span>
+          <span>1h</span>
+        </div>
+
+        @for (row of matrixRows(); track row.event_id) {
+          <article class="matrix-row">
+            <div class="matrix-row__event">
+              <strong>{{ row.title }}</strong>
+              <p>{{ row.description }}</p>
+              <span class="matrix-row__meta">{{ availabilityLabel(row.availability) }}</span>
+            </div>
+            <span>{{ row.count_30s }}</span>
+            <span>{{ row.count_1m }}</span>
+            <span>{{ row.count_3m }}</span>
+            <span>{{ row.count_5m }}</span>
+            <span>{{ row.count_10m }}</span>
+            <span>{{ row.count_15m }}</span>
+            <span>{{ row.count_30m }}</span>
+            <span>{{ row.count_1h }}</span>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="grid">
+    <article class="panel">
+      <div class="panel-header">
+        <p class="panel-label">Instrumento</p>
+        <h2>Metadados ativos</h2>
+      </div>
+
+      @if (activeInstrument(); as instrument) {
+        <div class="instrument-grid">
+          <article class="instrument-item">
+            <span>Simbolo</span>
+            <strong>{{ instrument.symbol }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Venue</span>
+            <strong>{{ instrument.venue || '-' }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Digits</span>
+            <strong>{{ instrument.digits ?? '-' }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Point</span>
+            <strong>{{ formatNumber(instrument.point) }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Tick size</span>
+            <strong>{{ formatNumber(instrument.tick_size) }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Tick value</span>
+            <strong>{{ formatNumber(instrument.tick_value) }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Volume min</span>
+            <strong>{{ formatNumber(instrument.volume_min) }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Volume max</span>
+            <strong>{{ formatNumber(instrument.volume_max) }}</strong>
+          </article>
+        </div>
+      } @else {
+        <p class="empty-state">Ainda nao houve metadata primaria suficiente para o simbolo filtrado.</p>
+      }
+    </article>
+
+    <article class="panel">
+      <div class="panel-header">
+        <p class="panel-label">Leitura</p>
+        <h2>Estado operacional</h2>
+      </div>
+
+      @if (status(); as currentStatus) {
+        <div class="instrument-grid">
+          <article class="instrument-item">
+            <span>Market ticks</span>
+            <strong>{{ currentStatus.persisted_ticks }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Ticks com last</span>
+            <strong>{{ currentStatus.persisted_ticks_with_last }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Origem</span>
+            <strong>{{ currentStatus.last_source || '-' }}</strong>
+          </article>
+          <article class="instrument-item">
+            <span>Buffer</span>
+            <strong>{{ currentStatus.buffer_size }}</strong>
+          </article>
+        </div>
+
+        <p class="hint-text">
+          `market_ticks` conta apenas a trilha consolidada de ticks. `quote_ticks` e `trade_ticks`
+          aparecem separados nos cards acima para evitar leitura duplicada.
+        </p>
+      }
+    </article>
+  </section>
+
+  <section class="panel history-panel">
+    <div class="panel-header panel-header--row">
+      <div>
+        <p class="panel-label">Historico</p>
+        <h2>Ticks persistidos</h2>
+      </div>
+    </div>
+
+    @if (historyLoading() && !history()) {
+      <p class="empty-state">Atualizando historico...</p>
+    } @else if (historyError()) {
+      <p class="warning-text">{{ historyError() }}</p>
+    } @else if (history(); as historyData) {
+      <div class="history-meta">
+        <p>{{ pageLabel() }}</p>
+        <div class="pager">
+          <button type="button" (click)="previousPage()" [disabled]="currentOffset === 0">
+            Anterior
+          </button>
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="currentOffset + historyData.limit >= historyData.total"
+          >
+            Proxima
+          </button>
+        </div>
+      </div>
+
+      @if (refreshing()) {
+        <p class="hint-text">Atualizacao silenciosa em andamento. A tabela permanece visivel enquanto os dados sao sincronizados.</p>
+      }
+
+      @if (historyData.items.length === 0) {
+        <p class="empty-state">Nenhum tick encontrado para os filtros atuais.</p>
+      } @else {
+        <div class="tick-table">
+          <div class="tick-table__head">
+            <span>Horario</span>
+            <span>Simbolo</span>
+            <span>Evento</span>
+            <span>Bid</span>
+            <span>Ask</span>
+            <span>Last</span>
+            <span>Spread</span>
+            <span>Origem</span>
+          </div>
+
+          @for (tick of historyData.items; track tick.id) {
+            <article class="tick-row">
+              <span>{{ formatDate(tick.timestamp) }}</span>
+              <span>{{ tick.symbol }}</span>
+              <span>{{ eventLabel(tick.primary_event_type) }}</span>
+              <span>{{ formatNumber(tick.bid) }}</span>
+              <span>{{ formatNumber(tick.ask) }}</span>
+              <span>{{ formatNumber(tick.last) }}</span>
+              <span>{{ formatNumber(tick.spread) }}</span>
+              <span>{{ tick.source }}</span>
+            </article>
+          }
+        </div>
+      }
+    }
+  </section>
+</main>

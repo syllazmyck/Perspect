@@ -1,0 +1,21 @@
+TODOS OS EVENTOS QUE MOVIMENTA O MINIINDICE (ou outro)
+
+negócio executado (trade)
+mudança no book (alteração de bid/ask)
+cancelamento de ordem
+modificação de ordem
+
+TIPOS DE EVENTOS
+Trade ticks	apenas negócios executados
+Quote ticks	mudanças de bid/ask
+Book events	alterações no book
+Sintético	reconstruído pela plataforma
+
+1.inclusão de ordem
+2.modificação de ordem
+3.cancelamento de ordem
+4.execução de ordem (trade)
+5.execução parcial
+6.mudança de melhor bid/ask
+7.eventos de leilão
+8.eventos administrativos

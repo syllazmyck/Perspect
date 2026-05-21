@@ -1,0 +1,531 @@
+from app.models import EventTaxonomyCategory, EventTaxonomyGroup, EventTaxonomyItem
+
+
+PRIMARY_EVENT_GROUPS = [
+    EventTaxonomyGroup(
+        group="tick_lifecycle",
+        title="Ciclo basico do tick",
+        description="Eventos fundamentais ligados ao recebimento e repeticao de ticks.",
+        categories=[
+            EventTaxonomyCategory(
+                category="ingest",
+                title="Ingestao",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="tick_received",
+                        title="Tick recebido",
+                        description="Qualquer tick recebido pelo pipeline.",
+                        availability="active",
+                        depends_on=["timestamp", "symbol"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="same_second_multiple_ticks",
+                        title="Multiplos ticks no mesmo segundo",
+                        description="Ocorrencia de mais de um tick no mesmo segundo para o mesmo simbolo.",
+                        availability="derivable_now",
+                        depends_on=["timestamp", "symbol"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="duplicate_tick_like",
+                        title="Tick sem mudanca visivel",
+                        description="Tick novo sem alteracao visivel em bid, ask, last ou volume.",
+                        availability="derivable_now",
+                        depends_on=["timestamp", "bid", "ask", "last", "volume"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="no_visible_price_change",
+                        title="Sem mudanca visivel de preco",
+                        description="Tick recebido sem alteracao em bid, ask e last.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask", "last"],
+                    ),
+                ],
+            )
+        ],
+    ),
+    EventTaxonomyGroup(
+        group="quote_events",
+        title="Eventos de quote",
+        description="Eventos derivados da cotacao executavel imediata.",
+        categories=[
+            EventTaxonomyCategory(
+                category="quote_presence",
+                title="Presenca de quote",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="quote_only",
+                        title="Quote only",
+                        description="Tick com bid/ask sem last de negocio.",
+                        availability="active",
+                        depends_on=["bid", "ask"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="quote_and_trade",
+                        title="Quote and trade",
+                        description="Tick com quote e informacao de negocio no mesmo evento.",
+                        availability="needs_last_feed",
+                        depends_on=["bid", "ask", "last"],
+                    ),
+                ],
+            ),
+            EventTaxonomyCategory(
+                category="quote_changes",
+                title="Mudancas no quote",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="bid_changed",
+                        title="Bid alterado",
+                        description="O melhor comprador mudou em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["bid"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="ask_changed",
+                        title="Ask alterado",
+                        description="O melhor vendedor mudou em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["ask"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="bid_ask_changed",
+                        title="Bid e ask alterados",
+                        description="Os dois lados do quote mudaram no mesmo tick.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="bid_up",
+                        title="Bid subiu",
+                        description="O melhor comprador melhorou em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["bid"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="bid_down",
+                        title="Bid caiu",
+                        description="O melhor comprador piorou em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["bid"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="ask_up",
+                        title="Ask subiu",
+                        description="O melhor vendedor subiu em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["ask"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="ask_down",
+                        title="Ask caiu",
+                        description="O melhor vendedor caiu em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["ask"],
+                    ),
+                ],
+            ),
+            EventTaxonomyCategory(
+                category="spread",
+                title="Eventos de spread",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="spread_changed",
+                        title="Spread alterado",
+                        description="A distancia entre ask e bid mudou.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="spread_widened",
+                        title="Spread abriu",
+                        description="O spread aumentou em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="spread_narrowed",
+                        title="Spread fechou",
+                        description="O spread diminuiu em relacao ao tick anterior.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask"],
+                    ),
+                ],
+            ),
+        ],
+    ),
+    EventTaxonomyGroup(
+        group="trade_events",
+        title="Eventos de negocio",
+        description="Eventos dependentes de last, volume e informacao de negocio executado.",
+        categories=[
+            EventTaxonomyCategory(
+                category="trade_presence",
+                title="Presenca de trade",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="trade_only",
+                        title="Trade only",
+                        description="Tick com negocio executado sem mudanca de quote no mesmo instante.",
+                        availability="needs_last_feed",
+                        depends_on=["last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_executed",
+                        title="Negocio executado",
+                        description="Registro de ultimo negocio executado.",
+                        availability="needs_last_feed",
+                        depends_on=["last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="last_changed",
+                        title="Last alterado",
+                        description="O preco do ultimo negocio mudou.",
+                        availability="needs_last_feed",
+                        depends_on=["last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="volume_changed",
+                        title="Volume alterado",
+                        description="O volume do tick mudou em relacao ao anterior.",
+                        availability="feed_dependent",
+                        depends_on=["volume"],
+                    ),
+                ],
+            ),
+            EventTaxonomyCategory(
+                category="trade_location",
+                title="Localizacao do negocio",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="trade_at_bid",
+                        title="Trade no bid",
+                        description="Ultimo negocio coincidiu com o bid.",
+                        availability="needs_last_feed",
+                        depends_on=["bid", "last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_at_ask",
+                        title="Trade no ask",
+                        description="Ultimo negocio coincidiu com o ask.",
+                        availability="needs_last_feed",
+                        depends_on=["ask", "last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_inside_spread",
+                        title="Trade dentro do spread",
+                        description="Ultimo negocio ocorreu entre bid e ask.",
+                        availability="needs_last_feed",
+                        depends_on=["bid", "ask", "last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_aggressor_buy",
+                        title="Agressao compradora",
+                        description="Indicacao de negocio agressor na compra.",
+                        availability="feed_dependent",
+                        depends_on=["last", "ask", "side"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_aggressor_sell",
+                        title="Agressao vendedora",
+                        description="Indicacao de negocio agressor na venda.",
+                        availability="feed_dependent",
+                        depends_on=["last", "bid", "side"],
+                    ),
+                ],
+            ),
+            EventTaxonomyCategory(
+                category="trade_sequences",
+                title="Sequencias de negocio",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="trade_burst",
+                        title="Burst de trades",
+                        description="Sequencia curta de varios negocios em uma janela pequena.",
+                        availability="future_derivation",
+                        depends_on=["last", "timestamp"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_cluster_same_price",
+                        title="Cluster no mesmo preco",
+                        description="Sequencia de negocios repetidos no mesmo preco.",
+                        availability="future_derivation",
+                        depends_on=["last", "timestamp"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trade_cluster_same_side",
+                        title="Cluster no mesmo lado",
+                        description="Sequencia de negocios no mesmo lado agressor.",
+                        availability="future_derivation",
+                        depends_on=["last", "side", "timestamp"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="high_volume_trade",
+                        title="Trade de alto volume",
+                        description="Negocio com volume acima de um limiar definido.",
+                        availability="future_derivation",
+                        depends_on=["last", "volume"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="absorption_possible",
+                        title="Possivel absorcao",
+                        description="Padrao de negocios sugerindo absorcao por liquidez passiva.",
+                        availability="future_derivation",
+                        depends_on=["last", "volume", "book"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="exhaustion_possible",
+                        title="Possivel exaustao",
+                        description="Padrao de negocios sugerindo exaustao de um movimento.",
+                        availability="future_derivation",
+                        depends_on=["last", "volume", "book"],
+                    ),
+                ],
+            ),
+        ],
+    ),
+    EventTaxonomyGroup(
+        group="price_direction",
+        title="Direcao de preco",
+        description="Eventos direcionais simples derivados do tick anterior.",
+        categories=[
+            EventTaxonomyCategory(
+                category="direction",
+                title="Direcao",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="price_up",
+                        title="Preco subiu",
+                        description="Movimento ascendente detectado no last ou, na ausencia dele, no quote.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask", "last"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="price_down",
+                        title="Preco caiu",
+                        description="Movimento descendente detectado no last ou, na ausencia dele, no quote.",
+                        availability="derivable_now",
+                        depends_on=["bid", "ask", "last"],
+                    ),
+                ],
+            )
+        ],
+    ),
+    EventTaxonomyGroup(
+        group="book_snapshot_events",
+        title="Snapshots de livro",
+        description="Eventos dependentes de profundidade de mercado capturada em snapshots.",
+        categories=[
+            EventTaxonomyCategory(
+                category="snapshot",
+                title="Snapshots",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="book_snapshot_received",
+                        title="Snapshot de livro recebido",
+                        description="Snapshot completo ou incremental do livro de ofertas.",
+                        availability="ready_structure",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="best_bid_changed",
+                        title="Melhor bid mudou",
+                        description="O melhor preco comprador do livro mudou.",
+                        availability="ready_structure",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="best_ask_changed",
+                        title="Melhor ask mudou",
+                        description="O melhor preco vendedor do livro mudou.",
+                        availability="ready_structure",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="top_of_book_changed",
+                        title="Topo do livro mudou",
+                        description="Mudanca no topo do livro, em um ou ambos os lados.",
+                        availability="ready_structure",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="book_imbalance_changed",
+                        title="Imbalance mudou",
+                        description="Mudanca no desequilibrio de liquidez entre bid e ask.",
+                        availability="future_derivation",
+                        depends_on=["book_snapshot"],
+                    ),
+                ],
+            ),
+            EventTaxonomyCategory(
+                category="depth",
+                title="Profundidade",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="bid_depth_increased",
+                        title="Profundidade bid aumentou",
+                        description="A profundidade acumulada do lado comprador aumentou.",
+                        availability="future_derivation",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="bid_depth_decreased",
+                        title="Profundidade bid diminuiu",
+                        description="A profundidade acumulada do lado comprador diminuiu.",
+                        availability="future_derivation",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="ask_depth_increased",
+                        title="Profundidade ask aumentou",
+                        description="A profundidade acumulada do lado vendedor aumentou.",
+                        availability="future_derivation",
+                        depends_on=["book_snapshot"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="ask_depth_decreased",
+                        title="Profundidade ask diminuiu",
+                        description="A profundidade acumulada do lado vendedor diminuiu.",
+                        availability="future_derivation",
+                        depends_on=["book_snapshot"],
+                    ),
+                ],
+            ),
+        ],
+    ),
+    EventTaxonomyGroup(
+        group="book_incremental_events",
+        title="Eventos incrementais do livro",
+        description="Eventos finos do livro que dependem de uma ponte especifica de profundidade.",
+        categories=[
+            EventTaxonomyCategory(
+                category="level_changes",
+                title="Mudancas por nivel",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="level_added",
+                        title="Nivel adicionado",
+                        description="Novo nivel apareceu no livro.",
+                        availability="ready_structure",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="level_removed",
+                        title="Nivel removido",
+                        description="Nivel removido do livro.",
+                        availability="ready_structure",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="level_price_changed",
+                        title="Preco do nivel mudou",
+                        description="Preco de um nivel foi alterado.",
+                        availability="ready_structure",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="level_volume_changed",
+                        title="Volume do nivel mudou",
+                        description="Volume de um nivel foi alterado.",
+                        availability="ready_structure",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="book_reset",
+                        title="Reset do livro",
+                        description="Reinicializacao do estado do livro.",
+                        availability="ready_structure",
+                        depends_on=["book_event"],
+                    ),
+                ],
+            ),
+            EventTaxonomyCategory(
+                category="liquidity_flow",
+                title="Fluxo de liquidez",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="liquidity_added_bid",
+                        title="Liquidez adicionada no bid",
+                        description="Entrada de liquidez passiva no lado comprador.",
+                        availability="future_derivation",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="liquidity_added_ask",
+                        title="Liquidez adicionada no ask",
+                        description="Entrada de liquidez passiva no lado vendedor.",
+                        availability="future_derivation",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="liquidity_removed_bid",
+                        title="Liquidez removida no bid",
+                        description="Saida de liquidez do lado comprador.",
+                        availability="future_derivation",
+                        depends_on=["book_event"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="liquidity_removed_ask",
+                        title="Liquidez removida no ask",
+                        description="Saida de liquidez do lado vendedor.",
+                        availability="future_derivation",
+                        depends_on=["book_event"],
+                    ),
+                ],
+            ),
+        ],
+    ),
+    EventTaxonomyGroup(
+        group="order_flow_admin",
+        title="Estado e administracao de mercado",
+        description="Eventos de sessao e estado geral do ativo, quando o feed permitir.",
+        categories=[
+            EventTaxonomyCategory(
+                category="market_state",
+                title="Estado do mercado",
+                items=[
+                    EventTaxonomyItem(
+                        event_id="session_open",
+                        title="Abertura de sessao",
+                        description="Inicio da sessao principal do mercado.",
+                        availability="feed_dependent",
+                        depends_on=["market_state"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="session_close",
+                        title="Fechamento de sessao",
+                        description="Encerramento da sessao principal do mercado.",
+                        availability="feed_dependent",
+                        depends_on=["market_state"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="auction_start",
+                        title="Inicio de leilao",
+                        description="Entrada do ativo em regime de leilao.",
+                        availability="feed_dependent",
+                        depends_on=["market_state"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="auction_end",
+                        title="Fim de leilao",
+                        description="Saida do ativo do regime de leilao.",
+                        availability="feed_dependent",
+                        depends_on=["market_state"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="trading_halt",
+                        title="Halt ou pausa",
+                        description="Pausa ou suspensao de negociacao.",
+                        availability="feed_dependent",
+                        depends_on=["market_state"],
+                    ),
+                    EventTaxonomyItem(
+                        event_id="administrative_event",
+                        title="Evento administrativo",
+                        description="Mudanca administrativa reportada pelo feed ou plataforma.",
+                        availability="feed_dependent",
+                        depends_on=["market_state"],
+                    ),
+                ],
+            )
+        ],
+    ),
+]

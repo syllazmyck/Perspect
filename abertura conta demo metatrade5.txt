@@ -1,0 +1,6 @@
+Name     : Name     : 
+Type     : Forex Hedged USD
+Server   : MetaQuotes-Demo
+Login    : 104847693
+Password : DoQ@Dg4t
+Investor : DdOyN-C0

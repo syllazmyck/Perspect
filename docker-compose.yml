@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: perspect_postgres
+    environment:
+      POSTGRES_DB: perspect
+      POSTGRES_USER: perspect
+      POSTGRES_PASSWORD: perspect
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U perspect -d perspect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: perspect_backend
+    working_dir: /app
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql+psycopg://perspect:perspect@postgres:5432/perspect
+      TICK_BUFFER_SIZE: 2000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: perspect_frontend
+    working_dir: /app
+    command: npm start -- --host 0.0.0.0 --poll 2000 --proxy-config proxy.conf.docker.json
+    depends_on:
+      - backend
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  postgres_data:
